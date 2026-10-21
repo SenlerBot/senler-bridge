@@ -11,6 +11,8 @@ export interface SenlerBridgeClientOptions {
     connectTimeoutMs?: number;
 }
 export interface SenlerBridgeClient {
+    /** Resolves when the host accepts the limit; browser layout may update later. */
+    setFrameMaxWidth(maxWidth: number | null): Promise<void>;
     onFunnelConfiguratorSubmit(handler: () => SenlerBridgeFunnelConfiguratorResult | Promise<SenlerBridgeFunnelConfiguratorResult>): () => void;
     connect(): Promise<SenlerBridgeContext>;
     getContext(): SenlerBridgeContext | null;

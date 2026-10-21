@@ -283,6 +283,7 @@ function parseLaunchContext(value) {
 }
 export function parseSenlerBridgeContext(value) {
     if (!isRecord(value) ||
+        (value.frame_max_width !== undefined && typeof value.frame_max_width !== 'boolean') ||
         (value.frame_size_sync !== undefined &&
             typeof value.frame_size_sync !== 'boolean')) {
         return null;
@@ -295,6 +296,9 @@ export function parseSenlerBridgeContext(value) {
         ? {
             ui,
             launch,
+            ...(typeof value.frame_max_width === 'boolean'
+                ? { frame_max_width: value.frame_max_width }
+                : {}),
             ...(typeof value.frame_size_sync === 'boolean'
                 ? { frame_size_sync: value.frame_size_sync }
                 : {}),

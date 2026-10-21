@@ -6,6 +6,7 @@ export interface SenlerBridgeHostOptions {
     hostWindow?: Window;
     requestTimeoutMs?: number;
     onFrameSizeChange?: (height: number) => void;
+    onFrameMaxWidthChange?: (maxWidth: number | null) => void;
 }
 export interface SenlerBridgeHost {
     notifyFrameLoaded(): void;

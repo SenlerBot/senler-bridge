@@ -114,6 +114,7 @@ export interface SenlerBridgeContext {
     ui: SenlerBridgeUiContext;
     launch: SenlerBridgeLaunchContext;
     frame_size_sync?: boolean;
+    frame_max_width?: boolean;
 }
 export interface SenlerBridgeToolConfiguratorResult {
     title?: string;

@@ -1,3 +1,4 @@
+import { createFrameMaxWidthResult, parseFrameMaxWidthRequest } from './frame-width.js';
 import { createClearElementHighlightMessage, createElementActionMessage, createInitMessage, createSubmitRequestMessage, createUiMessage, SENLER_BRIDGE_REQUEST, isSenlerBridgeReadyMessage, parseSenlerBridgeContext, parseSenlerBridgeElementActionRequest, parseSenlerBridgeElementActionResultMessage, parseSenlerBridgeFrameSizeMessage, parseSenlerBridgeResponseMessage, parseSenlerBridgeUiContext, } from './protocol.js';
 const DEFAULT_REQUEST_TIMEOUT_MS = 20000;
 export class SenlerBridgeHostError extends Error {
@@ -54,6 +55,21 @@ export function createSenlerBridgeHost(options) {
             return;
         }
         const frameSize = parseSenlerBridgeFrameSizeMessage(event.data);
+        const frameWidth = parseFrameMaxWidthRequest(event.data);
+        if (frameWidth) {
+            if (!connected || context.frame_max_width !== true || !options.onFrameMaxWidthChange) {
+                postToFrame(createFrameMaxWidthResult(frameWidth.request_id, 'unsupported'));
+                return;
+            }
+            try {
+                options.onFrameMaxWidthChange(frameWidth.max_width);
+                postToFrame(createFrameMaxWidthResult(frameWidth.request_id));
+            }
+            catch {
+                postToFrame(createFrameMaxWidthResult(frameWidth.request_id, 'remote_error'));
+            }
+            return;
+        }
         if (frameSize) {
             options.onFrameSizeChange?.(frameSize.height);
             return;
