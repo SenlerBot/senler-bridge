@@ -1,3 +1,4 @@
+import { type SenlerBridgeVariablePickerRequest, type SenlerBridgeVariableSelection } from './variable-picker.js';
 import { type SenlerBridgeContext, type SenlerBridgeElementActionRequest, type SenlerBridgeElementActionResult, type SenlerBridgeAutomationStepConfiguratorResult, type SenlerBridgeFunnelConfiguratorResult, type SenlerBridgeToolConfiguratorResult, type SenlerBridgeUiContext } from './protocol.js';
 export interface SenlerBridgeHostOptions {
     targetOrigin: string;
@@ -7,6 +8,7 @@ export interface SenlerBridgeHostOptions {
     requestTimeoutMs?: number;
     onFrameSizeChange?: (height: number) => void;
     onFrameMaxWidthChange?: (maxWidth: number | null) => void;
+    onVariablePick?: (request: SenlerBridgeVariablePickerRequest, signal: AbortSignal) => Promise<SenlerBridgeVariableSelection | null>;
 }
 export interface SenlerBridgeHost {
     notifyFrameLoaded(): void;

@@ -1,29 +1,29 @@
 export declare const SENLER_BRIDGE_PROTOCOL_VERSION: 1;
-export declare const SENLER_BRIDGE_SOURCE: "senler-bridge";
-export declare const SENLER_BRIDGE_BOOTSTRAP_CONTEXT_VERSION: "2";
+export declare const SENLER_BRIDGE_SOURCE: 'senler-bridge';
+export declare const SENLER_BRIDGE_BOOTSTRAP_CONTEXT_VERSION: '2';
 export declare const SENLER_BRIDGE_BOOTSTRAP_MODE: {
-    readonly installed: "installed";
-    readonly test: "test";
-    readonly toolConfigurator: "tool_configurator";
-    readonly automationStepConfigurator: "automation_step_configurator";
-    readonly funnelConfigurator: "funnel_configurator";
+    readonly installed: 'installed';
+    readonly test: 'test';
+    readonly toolConfigurator: 'tool_configurator';
+    readonly automationStepConfigurator: 'automation_step_configurator';
+    readonly funnelConfigurator: 'funnel_configurator';
 };
 export type SenlerBridgeBootstrapMode = (typeof SENLER_BRIDGE_BOOTSTRAP_MODE)[keyof typeof SENLER_BRIDGE_BOOTSTRAP_MODE];
 export declare const SENLER_BRIDGE_MESSAGE: {
-    readonly ready: "senler:bridge:ready";
-    readonly init: "senler:bridge:init";
-    readonly ui: "senler:bridge:ui";
-    readonly request: "senler:bridge:request";
-    readonly response: "senler:bridge:response";
-    readonly frameSize: "senler:bridge:frame-size";
-    readonly elementAction: "senler:bridge:element-action";
-    readonly elementActionResult: "senler:bridge:element-action-result";
-    readonly clearElementHighlight: "senler:bridge:clear-element-highlight";
+    readonly ready: 'senler:bridge:ready';
+    readonly init: 'senler:bridge:init';
+    readonly ui: 'senler:bridge:ui';
+    readonly request: 'senler:bridge:request';
+    readonly response: 'senler:bridge:response';
+    readonly frameSize: 'senler:bridge:frame-size';
+    readonly elementAction: 'senler:bridge:element-action';
+    readonly elementActionResult: 'senler:bridge:element-action-result';
+    readonly clearElementHighlight: 'senler:bridge:clear-element-highlight';
 };
 export declare const SENLER_BRIDGE_REQUEST: {
-    readonly toolConfiguratorSubmit: "tool-configurator.submit";
-    readonly automationStepConfiguratorSubmit: "automation-step-configurator.submit";
-    readonly funnelConfiguratorSubmit: "funnel-configurator.submit";
+    readonly toolConfiguratorSubmit: 'tool-configurator.submit';
+    readonly automationStepConfiguratorSubmit: 'automation-step-configurator.submit';
+    readonly funnelConfiguratorSubmit: 'funnel-configurator.submit';
 };
 export type SenlerBridgeLanguage = 'ru' | 'en';
 export type SenlerBridgeTheme = 'light' | 'dark';
@@ -115,6 +115,7 @@ export interface SenlerBridgeContext {
     launch: SenlerBridgeLaunchContext;
     frame_size_sync?: boolean;
     frame_max_width?: boolean;
+    variable_picker?: boolean;
 }
 export interface SenlerBridgeToolConfiguratorResult {
     title?: string;

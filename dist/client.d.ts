@@ -1,3 +1,4 @@
+import { type SenlerBridgeVariablePickerRequest, type SenlerBridgeVariableSelection } from './variable-picker.js';
 import { SENLER_BRIDGE_BOOTSTRAP_CONTEXT_VERSION, type SenlerBridgeAutomationStepConfiguratorResult, type SenlerBridgeFunnelConfiguratorResult, type SenlerBridgeBootstrapMode, type SenlerBridgeContext, type SenlerBridgeElementActionRequest, type SenlerBridgeElementActionResult, type SenlerBridgeLanguage, type SenlerBridgeToolConfiguratorResult, type SenlerBridgeUiContext } from './protocol.js';
 export interface SenlerBridgeBootstrapContext {
     context_version: typeof SENLER_BRIDGE_BOOTSTRAP_CONTEXT_VERSION | null;
@@ -9,8 +10,11 @@ export interface SenlerBridgeClientOptions {
     clientWindow?: Window;
     syncDocument?: boolean;
     connectTimeoutMs?: number;
+    variablePickerTimeoutMs?: number;
 }
 export interface SenlerBridgeClient {
+    /** Opens the host picker. Cancellation resolves to null; values are never returned. */
+    pickVariable(request: SenlerBridgeVariablePickerRequest): Promise<SenlerBridgeVariableSelection | null>;
     /** Resolves when the host accepts the limit; browser layout may update later. */
     setFrameMaxWidth(maxWidth: number | null): Promise<void>;
     onFunnelConfiguratorSubmit(handler: () => SenlerBridgeFunnelConfiguratorResult | Promise<SenlerBridgeFunnelConfiguratorResult>): () => void;

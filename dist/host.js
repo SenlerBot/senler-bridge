@@ -1,4 +1,5 @@
 import { createFrameMaxWidthResult, parseFrameMaxWidthRequest } from './frame-width.js';
+import { createVariablePickerResult, parseVariablePickerCancel, parseVariablePickerRequestMessage, parseVariableSelection, variableSelectionMatches, SENLER_BRIDGE_VARIABLE_PICKER_TIMEOUT_MS, } from './variable-picker.js';
 import { createClearElementHighlightMessage, createElementActionMessage, createInitMessage, createSubmitRequestMessage, createUiMessage, SENLER_BRIDGE_REQUEST, isSenlerBridgeReadyMessage, parseSenlerBridgeContext, parseSenlerBridgeElementActionRequest, parseSenlerBridgeElementActionResultMessage, parseSenlerBridgeFrameSizeMessage, parseSenlerBridgeResponseMessage, parseSenlerBridgeUiContext, } from './protocol.js';
 const DEFAULT_REQUEST_TIMEOUT_MS = 20000;
 export class SenlerBridgeHostError extends Error {
@@ -33,6 +34,7 @@ export function createSenlerBridgeHost(options) {
     let destroyed = false;
     const pendingRequests = new Map();
     const pendingElementActions = new Map();
+    let activePicker = null;
     const postToFrame = (message) => {
         if (destroyed)
             return false;
@@ -43,6 +45,15 @@ export function createSenlerBridgeHost(options) {
         return true;
     };
     const sendInit = () => postToFrame(createInitMessage(context));
+    const cancelPicker = () => {
+        if (!activePicker)
+            return;
+        const pending = activePicker;
+        activePicker = null;
+        hostWindow.clearTimeout(pending.timeoutId);
+        pending.controller.abort();
+        postToFrame(createVariablePickerResult(pending.id, null));
+    };
     const handleMessage = (event) => {
         if (destroyed ||
             event.origin !== targetOrigin ||
@@ -52,6 +63,46 @@ export function createSenlerBridgeHost(options) {
         if (isSenlerBridgeReadyMessage(event.data)) {
             connected = true;
             sendInit();
+            return;
+        }
+        const pickerCancel = parseVariablePickerCancel(event.data);
+        if (pickerCancel) {
+            if (activePicker?.id === pickerCancel)
+                cancelPicker();
+            return;
+        }
+        const picker = parseVariablePickerRequestMessage(event.data);
+        if (picker) {
+            if (!connected || context.variable_picker !== true || !options.onVariablePick || context.launch.type !== 'automation_step_configurator') {
+                postToFrame(createVariablePickerResult(picker.request_id, null, 'unsupported'));
+                return;
+            }
+            if (activePicker) {
+                if (activePicker.id !== picker.request_id)
+                    postToFrame(createVariablePickerResult(picker.request_id, null, 'busy'));
+                return;
+            }
+            const controller = new AbortController();
+            activePicker = { id: picker.request_id, controller, timeoutId: hostWindow.setTimeout(cancelPicker, SENLER_BRIDGE_VARIABLE_PICKER_TIMEOUT_MS) };
+            void Promise.resolve().then(() => {
+                if (controller.signal.aborted)
+                    return null;
+                return options.onVariablePick?.(picker.request, controller.signal);
+            }).then(raw => {
+                if (activePicker?.controller !== controller)
+                    return;
+                const selection = raw === null ? null : parseVariableSelection(raw);
+                const invalid = raw !== null && (!selection || !variableSelectionMatches(picker.request, selection));
+                hostWindow.clearTimeout(activePicker.timeoutId);
+                activePicker = null;
+                postToFrame(createVariablePickerResult(picker.request_id, invalid ? null : selection, invalid ? 'remote_error' : null));
+            }).catch(() => {
+                if (activePicker?.controller !== controller)
+                    return;
+                hostWindow.clearTimeout(activePicker.timeoutId);
+                activePicker = null;
+                postToFrame(createVariablePickerResult(picker.request_id, null, 'remote_error'));
+            });
             return;
         }
         const frameSize = parseSenlerBridgeFrameSizeMessage(event.data);
@@ -118,6 +169,7 @@ export function createSenlerBridgeHost(options) {
     };
     return {
         notifyFrameLoaded() {
+            cancelPicker();
             connected = true;
             sendInit();
         },
@@ -126,6 +178,11 @@ export function createSenlerBridgeHost(options) {
             if (!parsedContext) {
                 throw new SenlerBridgeHostError('invalid_context', 'Senler Bridge context is invalid');
             }
+            if (context.launch.type !== parsedContext.launch.type || context.launch.project_id !== parsedContext.launch.project_id ||
+                (context.launch.type === 'automation_step_configurator' && parsedContext.launch.type === 'automation_step_configurator' &&
+                    (context.launch.node_id !== parsedContext.launch.node_id || context.launch.automation_id !== parsedContext.launch.automation_id)) ||
+                parsedContext.variable_picker !== true)
+                cancelPicker();
             context = parsedContext;
             if (connected)
                 sendInit();
@@ -198,6 +255,7 @@ export function createSenlerBridgeHost(options) {
         destroy() {
             if (destroyed)
                 return;
+            cancelPicker();
             destroyed = true;
             hostWindow.removeEventListener('message', handleMessage);
             for (const pending of pendingRequests.values()) {
