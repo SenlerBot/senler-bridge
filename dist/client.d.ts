@@ -1,5 +1,6 @@
+import { type SenlerBridgeLandingAuthorization } from './landing-authorization.js';
 import { type SenlerBridgeVariablePickerRequest, type SenlerBridgeVariableSelection } from './variable-picker.js';
-import { SENLER_BRIDGE_BOOTSTRAP_CONTEXT_VERSION, type SenlerBridgeAutomationStepConfiguratorResult, type SenlerBridgeFunnelConfiguratorResult, type SenlerBridgeBootstrapMode, type SenlerBridgeContext, type SenlerBridgeElementActionRequest, type SenlerBridgeElementActionResult, type SenlerBridgeLanguage, type SenlerBridgeToolConfiguratorResult, type SenlerBridgeUiContext } from './protocol.js';
+import { SENLER_BRIDGE_BOOTSTRAP_CONTEXT_VERSION, type SenlerBridgeAutomationStepConfiguratorResult, type SenlerBridgeFunnelConfiguratorResult, type SenlerBridgeLandingConfiguratorResult, type SenlerBridgeBootstrapMode, type SenlerBridgeContext, type SenlerBridgeElementActionRequest, type SenlerBridgeElementActionResult, type SenlerBridgeLanguage, type SenlerBridgeToolConfiguratorResult, type SenlerBridgeUiContext } from './protocol.js';
 export interface SenlerBridgeBootstrapContext {
     context_version: typeof SENLER_BRIDGE_BOOTSTRAP_CONTEXT_VERSION | null;
     mode: SenlerBridgeBootstrapMode | null;
@@ -13,6 +14,9 @@ export interface SenlerBridgeClientOptions {
     variablePickerTimeoutMs?: number;
 }
 export interface SenlerBridgeClient {
+    onLandingConfiguratorSubmit(handler: () => SenlerBridgeLandingConfiguratorResult | Promise<SenlerBridgeLandingConfiguratorResult>): () => void;
+    /** Obtain a short-lived visitor proof to send to this app's own backend. */
+    getLandingAuthorization(): Promise<SenlerBridgeLandingAuthorization>;
     /** Opens the host picker. Cancellation resolves to null; values are never returned. */
     pickVariable(request: SenlerBridgeVariablePickerRequest): Promise<SenlerBridgeVariableSelection | null>;
     /** Resolves when the host accepts the limit; browser layout may update later. */

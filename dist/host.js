@@ -1,3 +1,4 @@
+import { parseLandingAuthorizationRequest, landingAuthorizationResult } from './landing-authorization.js';
 import { createFrameMaxWidthResult, parseFrameMaxWidthRequest } from './frame-width.js';
 import { createVariablePickerResult, parseVariablePickerCancel, parseVariablePickerRequestMessage, parseVariableSelection, variableSelectionMatches, SENLER_BRIDGE_VARIABLE_PICKER_TIMEOUT_MS, } from './variable-picker.js';
 import { createClearElementHighlightMessage, createElementActionMessage, createInitMessage, createSubmitRequestMessage, createUiMessage, SENLER_BRIDGE_REQUEST, isSenlerBridgeReadyMessage, parseSenlerBridgeContext, parseSenlerBridgeElementActionRequest, parseSenlerBridgeElementActionResultMessage, parseSenlerBridgeFrameSizeMessage, parseSenlerBridgeResponseMessage, parseSenlerBridgeUiContext, } from './protocol.js';
@@ -30,6 +31,7 @@ export function createSenlerBridgeHost(options) {
         throw new SenlerBridgeHostError('invalid_context', 'Senler Bridge context is invalid');
     }
     let context = initialContext;
+    let landingAuthorizationPending = false;
     let connected = false;
     let destroyed = false;
     const pendingRequests = new Map();
@@ -62,7 +64,22 @@ export function createSenlerBridgeHost(options) {
         }
         if (isSenlerBridgeReadyMessage(event.data)) {
             connected = true;
+            options.onReady?.();
             sendInit();
+            return;
+        }
+        const landingAuthorization = parseLandingAuthorizationRequest(event.data);
+        if (landingAuthorization) {
+            if (!connected || context.launch.type !== 'landing_block' || !options.onLandingAuthorization) {
+                postToFrame(landingAuthorizationResult(landingAuthorization, null, 'unsupported'));
+                return;
+            }
+            if (landingAuthorizationPending) {
+                postToFrame(landingAuthorizationResult(landingAuthorization, null, 'busy'));
+                return;
+            }
+            landingAuthorizationPending = true;
+            Promise.resolve().then(() => options.onLandingAuthorization()).then((result) => postToFrame(landingAuthorizationResult(landingAuthorization, result)), () => postToFrame(landingAuthorizationResult(landingAuthorization, null, 'authorization_failed'))).finally(() => { landingAuthorizationPending = false; });
             return;
         }
         const pickerCancel = parseVariablePickerCancel(event.data);
@@ -178,7 +195,7 @@ export function createSenlerBridgeHost(options) {
             if (!parsedContext) {
                 throw new SenlerBridgeHostError('invalid_context', 'Senler Bridge context is invalid');
             }
-            if (context.launch.type !== parsedContext.launch.type || context.launch.project_id !== parsedContext.launch.project_id ||
+            if (context.launch.type !== parsedContext.launch.type || ('project_id' in context.launch ? context.launch.project_id : context.launch.landing_public_id) !== ('project_id' in parsedContext.launch ? parsedContext.launch.project_id : parsedContext.launch.landing_public_id) ||
                 (context.launch.type === 'automation_step_configurator' && parsedContext.launch.type === 'automation_step_configurator' &&
                     (context.launch.node_id !== parsedContext.launch.node_id || context.launch.automation_id !== parsedContext.launch.automation_id)) ||
                 parsedContext.variable_picker !== true)
@@ -223,6 +240,15 @@ export function createSenlerBridgeHost(options) {
                 return Promise.reject(new SenlerBridgeHostError('invalid_launch', 'Funnel configurator is unavailable for this iframe'));
             return requestSubmit(SENLER_BRIDGE_REQUEST.funnelConfiguratorSubmit).then((result) => {
                 if (!('kind' in result) || result.kind !== 'funnel_configurator')
+                    throw new SenlerBridgeHostError('remote_error', 'Embedded application returned a different configuration kind');
+                return result;
+            });
+        },
+        requestLandingConfiguratorSubmit() {
+            if (context.launch.type !== 'landing_configurator')
+                return Promise.reject(new SenlerBridgeHostError('invalid_launch', 'Landing configurator is unavailable for this iframe'));
+            return requestSubmit(SENLER_BRIDGE_REQUEST.landingConfiguratorSubmit).then((result) => {
+                if (!('kind' in result) || result.kind !== 'landing_configurator')
                     throw new SenlerBridgeHostError('remote_error', 'Embedded application returned a different configuration kind');
                 return result;
             });

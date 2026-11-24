@@ -7,6 +7,8 @@ export const SENLER_BRIDGE_BOOTSTRAP_MODE = {
     toolConfigurator: 'tool_configurator',
     automationStepConfigurator: 'automation_step_configurator',
     funnelConfigurator: 'funnel_configurator',
+    landingBlock: 'landing_block',
+    landingConfigurator: 'landing_configurator',
 };
 export const SENLER_BRIDGE_MESSAGE = {
     ready: 'senler:bridge:ready',
@@ -23,6 +25,7 @@ export const SENLER_BRIDGE_REQUEST = {
     toolConfiguratorSubmit: 'tool-configurator.submit',
     automationStepConfiguratorSubmit: 'automation-step-configurator.submit',
     funnelConfiguratorSubmit: 'funnel-configurator.submit',
+    landingConfiguratorSubmit: 'landing-configurator.submit',
 };
 const MAX_JSON_DEPTH = 20;
 const MAX_JSON_NODES = 5000;
@@ -187,10 +190,30 @@ function parseAutomationStepBranches(value) {
         : null;
 }
 function parseLaunchContext(value) {
+    if (isRecord(value) && value.type === 'landing_block') {
+        if (!isNonEmptyString(value.landing_public_id) || value.landing_public_id.length > 32 ||
+            !isNonEmptyString(value.binding_id) || !UUID_PATTERN.test(value.binding_id) ||
+            !isJsonObject(value.configuration))
+            return null;
+        return { type: 'landing_block', landing_public_id: value.landing_public_id,
+            binding_id: value.binding_id, configuration: value.configuration };
+    }
     if (!isRecord(value) ||
         !isNonEmptyString(value.app_id) ||
         !isNonEmptyString(value.project_id)) {
         return null;
+    }
+    if (value.type === 'landing_configurator') {
+        if (!isNonEmptyString(value.installation_id) || !isRecord(value.component) ||
+            !isNonEmptyString(value.component.method_name) || value.component.method_name.length > 128 ||
+            !['block', 'button'].includes(String(value.component.kind)) ||
+            !isNonEmptyString(value.component.title) || value.component.title.length > MAX_TITLE_LENGTH ||
+            !isJsonObject(value.configuration))
+            return null;
+        return { type: 'landing_configurator', app_id: value.app_id, project_id: value.project_id,
+            installation_id: value.installation_id,
+            component: { method_name: value.component.method_name, kind: value.component.kind === 'block' ? 'block' : 'button', title: value.component.title },
+            configuration: value.configuration };
     }
     if (value.type === 'funnel_configurator') {
         if (!isNonEmptyString(value.installation_id) || !isNonEmptyString(value.funnel_id) ||
@@ -350,6 +373,10 @@ export function parseSenlerBridgeFunnelConfiguratorResult(value) {
         typeof value.data_source_key === 'string' && /^[A-Za-z0-9._:/-]{1,256}$/.test(value.data_source_key)
         ? { kind: 'funnel_configurator', configuration: value.configuration, data_source_key: value.data_source_key } : null;
 }
+export function parseSenlerBridgeLandingConfiguratorResult(value) {
+    return isRecord(value) && value.kind === 'landing_configurator' && isJsonObject(value.configuration)
+        ? { kind: 'landing_configurator', configuration: value.configuration } : null;
+}
 export function parseSenlerBridgeAutomationStepConfiguratorResult(value) {
     if (!isRecord(value) ||
         value.kind !== 'automation_step_configurator' ||
@@ -488,7 +515,8 @@ export function parseSenlerBridgeRequestMessage(value) {
         value.type !== SENLER_BRIDGE_MESSAGE.request ||
         (value.method !== SENLER_BRIDGE_REQUEST.toolConfiguratorSubmit &&
             value.method !== SENLER_BRIDGE_REQUEST.automationStepConfiguratorSubmit &&
-            value.method !== SENLER_BRIDGE_REQUEST.funnelConfiguratorSubmit) ||
+            value.method !== SENLER_BRIDGE_REQUEST.funnelConfiguratorSubmit &&
+            value.method !== SENLER_BRIDGE_REQUEST.landingConfiguratorSubmit) ||
         !isNonEmptyString(value.request_id) ||
         value.request_id.length > MAX_REQUEST_ID_LENGTH) {
         return null;
@@ -524,7 +552,8 @@ export function parseSenlerBridgeResponseMessage(value) {
     }
     if (value.ok !== true)
         return null;
-    const result = parseSenlerBridgeFunnelConfiguratorResult(value.result) ??
+    const result = parseSenlerBridgeLandingConfiguratorResult(value.result) ??
+        parseSenlerBridgeFunnelConfiguratorResult(value.result) ??
         parseSenlerBridgeAutomationStepConfiguratorResult(value.result) ??
         parseSenlerBridgeToolConfiguratorResult(value.result);
     return result

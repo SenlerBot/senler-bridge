@@ -1,6 +1,7 @@
+import { landingAuthorizationRequest, parseLandingAuthorizationResult } from './landing-authorization.js';
 import { createVariablePickerRequest, createVariablePickerCancel, parseVariablePickerRequest, parseVariablePickerResult, variableSelectionMatches, SenlerBridgeVariablePickerError, SENLER_BRIDGE_VARIABLE_PICKER_TIMEOUT_MS, } from './variable-picker.js';
 import { createFrameMaxWidthRequest, isSenlerBridgeFrameMaxWidth, parseFrameMaxWidthResult, SenlerBridgeFrameWidthError, } from './frame-width.js';
-import { createElementActionResultMessage, createErrorResponseMessage, createReadyMessage, createSenlerBridgeFrameSizeMessage, createSuccessResponseMessage, isSenlerBridgeClearElementHighlightMessage, parseSenlerBridgeElementActionMessage, parseSenlerBridgeElementActionResult, parseSenlerBridgeInitMessage, parseSenlerBridgeAutomationStepConfiguratorResult, parseSenlerBridgeFunnelConfiguratorResult, parseSenlerBridgeRequestMessage, parseSenlerBridgeToolConfiguratorResult, parseSenlerBridgeUiMessage, SENLER_BRIDGE_BOOTSTRAP_CONTEXT_VERSION, SENLER_BRIDGE_BOOTSTRAP_MODE, SENLER_BRIDGE_REQUEST, } from './protocol.js';
+import { createElementActionResultMessage, createErrorResponseMessage, createReadyMessage, createSenlerBridgeFrameSizeMessage, createSuccessResponseMessage, isSenlerBridgeClearElementHighlightMessage, parseSenlerBridgeElementActionMessage, parseSenlerBridgeElementActionResult, parseSenlerBridgeInitMessage, parseSenlerBridgeAutomationStepConfiguratorResult, parseSenlerBridgeFunnelConfiguratorResult, parseSenlerBridgeLandingConfiguratorResult, parseSenlerBridgeRequestMessage, parseSenlerBridgeToolConfiguratorResult, parseSenlerBridgeUiMessage, SENLER_BRIDGE_BOOTSTRAP_CONTEXT_VERSION, SENLER_BRIDGE_BOOTSTRAP_MODE, SENLER_BRIDGE_REQUEST, } from './protocol.js';
 function normalizeOrigin(origin) {
     const normalized = new URL(origin).origin;
     if (normalized === 'null')
@@ -67,6 +68,7 @@ export function createSenlerBridgeClient(options) {
     let destroyed = false;
     let submitHandler = null;
     let funnelSubmitHandler = null;
+    let landingSubmitHandler = null;
     let automationStepSubmitHandler = null;
     let elementActionHandler = null;
     const elementHighlightClearListeners = new Set();
@@ -77,6 +79,8 @@ export function createSenlerBridgeClient(options) {
             return;
         clientWindow.parent.postMessage(message, parentOrigin);
     };
+    let pendingLanding = null;
+    let landingAuthorizationSequence = 0;
     let frameResizeObserver = null;
     let frameMutationObserver = null;
     let frameAnimationId = null;
@@ -180,6 +184,19 @@ export function createSenlerBridgeClient(options) {
             event.source !== clientWindow.parent) {
             return;
         }
+        const landingResult = parseLandingAuthorizationResult(event.data);
+        if (landingResult) {
+            if (!pendingLanding || pendingLanding.id !== landingResult.request_id)
+                return;
+            const pending = pendingLanding;
+            pendingLanding = null;
+            clientWindow.clearTimeout(pending.timeoutId);
+            if (landingResult.result)
+                pending.resolve(landingResult.result);
+            else
+                pending.reject(new Error(landingResult.error ?? 'authorization_failed'));
+            return;
+        }
         const pickerResult = parseVariablePickerResult(event.data);
         if (pickerResult) {
             const pending = pendingPicker;
@@ -255,11 +272,13 @@ export function createSenlerBridgeClient(options) {
         const requestMessage = parseSenlerBridgeRequestMessage(event.data);
         if (!requestMessage)
             return;
-        const activeSubmitHandler = requestMessage.method === SENLER_BRIDGE_REQUEST.funnelConfiguratorSubmit
-            ? funnelSubmitHandler
-            : requestMessage.method === SENLER_BRIDGE_REQUEST.automationStepConfiguratorSubmit
-                ? automationStepSubmitHandler
-                : submitHandler;
+        const activeSubmitHandler = requestMessage.method === SENLER_BRIDGE_REQUEST.landingConfiguratorSubmit
+            ? landingSubmitHandler
+            : requestMessage.method === SENLER_BRIDGE_REQUEST.funnelConfiguratorSubmit
+                ? funnelSubmitHandler
+                : requestMessage.method === SENLER_BRIDGE_REQUEST.automationStepConfiguratorSubmit
+                    ? automationStepSubmitHandler
+                    : submitHandler;
         if (!activeSubmitHandler) {
             postToParent(createErrorResponseMessage(requestMessage.request_id, context?.ui.language === 'ru'
                 ? 'Приложение ещё не готово сохранить настройки'
@@ -269,11 +288,13 @@ export function createSenlerBridgeClient(options) {
         void Promise.resolve()
             .then(() => activeSubmitHandler())
             .then((rawResult) => {
-            const result = requestMessage.method === SENLER_BRIDGE_REQUEST.funnelConfiguratorSubmit
-                ? parseSenlerBridgeFunnelConfiguratorResult(rawResult)
-                : requestMessage.method === SENLER_BRIDGE_REQUEST.automationStepConfiguratorSubmit
-                    ? parseSenlerBridgeAutomationStepConfiguratorResult(rawResult)
-                    : parseSenlerBridgeToolConfiguratorResult(rawResult);
+            const result = requestMessage.method === SENLER_BRIDGE_REQUEST.landingConfiguratorSubmit
+                ? parseSenlerBridgeLandingConfiguratorResult(rawResult)
+                : requestMessage.method === SENLER_BRIDGE_REQUEST.funnelConfiguratorSubmit
+                    ? parseSenlerBridgeFunnelConfiguratorResult(rawResult)
+                    : requestMessage.method === SENLER_BRIDGE_REQUEST.automationStepConfiguratorSubmit
+                        ? parseSenlerBridgeAutomationStepConfiguratorResult(rawResult)
+                        : parseSenlerBridgeToolConfiguratorResult(rawResult);
             if (!result) {
                 throw new Error(context?.ui.language === 'ru'
                     ? 'Приложение вернуло некорректные настройки'
@@ -287,6 +308,18 @@ export function createSenlerBridgeClient(options) {
     };
     clientWindow.addEventListener('message', handleMessage);
     return {
+        getLandingAuthorization() {
+            if (destroyed || context?.launch.type !== 'landing_block')
+                return Promise.reject(new Error('unsupported'));
+            if (pendingLanding)
+                return Promise.reject(new Error('busy'));
+            const id = `landing-${Date.now()}-${++landingAuthorizationSequence}`;
+            return new Promise((resolve, reject) => {
+                pendingLanding = { id, resolve, reject,
+                    timeoutId: clientWindow.setTimeout(() => { pendingLanding = null; reject(new Error('request_timeout')); }, 20000) };
+                postToParent(landingAuthorizationRequest(id));
+            });
+        },
         pickVariable(request) {
             if (destroyed)
                 return Promise.reject(new SenlerBridgeVariablePickerError('destroyed'));
@@ -376,6 +409,11 @@ export function createSenlerBridgeClient(options) {
             return () => { if (funnelSubmitHandler === handler)
                 funnelSubmitHandler = null; };
         },
+        onLandingConfiguratorSubmit(handler) {
+            landingSubmitHandler = handler;
+            return () => { if (landingSubmitHandler === handler)
+                landingSubmitHandler = null; };
+        },
         onAutomationStepConfiguratorSubmit(handler) {
             automationStepSubmitHandler = handler;
             return () => {
@@ -397,6 +435,11 @@ export function createSenlerBridgeClient(options) {
         destroy() {
             if (destroyed)
                 return;
+            if (pendingLanding) {
+                clientWindow.clearTimeout(pendingLanding.timeoutId);
+                pendingLanding.reject(new Error('destroyed'));
+                pendingLanding = null;
+            }
             if (pendingPicker) {
                 const pending = pendingPicker;
                 pendingPicker = null;
@@ -417,6 +460,7 @@ export function createSenlerBridgeClient(options) {
             submitHandler = null;
             automationStepSubmitHandler = null;
             funnelSubmitHandler = null;
+            landingSubmitHandler = null;
             elementActionHandler = null;
             for (const resolver of connectResolvers) {
                 clientWindow.clearTimeout(resolver.timeoutId);

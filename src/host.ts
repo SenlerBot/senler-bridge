@@ -1,3 +1,4 @@
+import { parseLandingAuthorizationRequest, landingAuthorizationResult, type SenlerBridgeLandingAuthorization } from './landing-authorization.js';
 import { createFrameMaxWidthResult, parseFrameMaxWidthRequest } from './frame-width.js';
 import {
   createVariablePickerResult, parseVariablePickerCancel, parseVariablePickerRequestMessage,
@@ -23,6 +24,7 @@ import {
   type SenlerBridgeElementActionResult,
   type SenlerBridgeAutomationStepConfiguratorResult,
   type SenlerBridgeFunnelConfiguratorResult,
+  type SenlerBridgeLandingConfiguratorResult,
   type SenlerBridgeSubmitResult,
   type SenlerBridgeToolConfiguratorResult,
   type SenlerBridgeUiContext,
@@ -31,6 +33,8 @@ import {
 const DEFAULT_REQUEST_TIMEOUT_MS = 20_000;
 
 export interface SenlerBridgeHostOptions {
+  onReady?: () => void;
+  onLandingAuthorization?: () => Promise<SenlerBridgeLandingAuthorization>;
   targetOrigin: string;
   getTargetWindow: () => Window | null;
   context: SenlerBridgeContext;
@@ -48,6 +52,7 @@ export interface SenlerBridgeHost {
   requestToolConfiguratorSubmit(): Promise<SenlerBridgeToolConfiguratorResult>;
   requestAutomationStepConfiguratorSubmit(): Promise<SenlerBridgeAutomationStepConfiguratorResult>;
   requestFunnelConfiguratorSubmit(): Promise<SenlerBridgeFunnelConfiguratorResult>;
+  requestLandingConfiguratorSubmit(): Promise<SenlerBridgeLandingConfiguratorResult>;
   requestElementAction(
     request: SenlerBridgeElementActionRequest,
   ): Promise<SenlerBridgeElementActionResult>;
@@ -113,6 +118,7 @@ export function createSenlerBridgeHost(
     );
   }
   let context = initialContext;
+  let landingAuthorizationPending = false;
   let connected = false;
   let destroyed = false;
   const pendingRequests = new Map<string, PendingRequest>();
@@ -147,7 +153,25 @@ export function createSenlerBridgeHost(
     }
     if (isSenlerBridgeReadyMessage(event.data)) {
       connected = true;
+      options.onReady?.();
       sendInit();
+      return;
+    }
+    const landingAuthorization = parseLandingAuthorizationRequest(event.data);
+    if (landingAuthorization) {
+      if (!connected || context.launch.type !== 'landing_block' || !options.onLandingAuthorization) {
+        postToFrame(landingAuthorizationResult(landingAuthorization, null, 'unsupported'));
+        return;
+      }
+      if (landingAuthorizationPending) {
+        postToFrame(landingAuthorizationResult(landingAuthorization, null, 'busy'));
+        return;
+      }
+      landingAuthorizationPending = true;
+      Promise.resolve().then(() => options.onLandingAuthorization!()).then(
+        (result) => postToFrame(landingAuthorizationResult(landingAuthorization, result)),
+        () => postToFrame(landingAuthorizationResult(landingAuthorization, null, 'authorization_failed')),
+      ).finally(() => { landingAuthorizationPending = false; });
       return;
     }
     const pickerCancel = parseVariablePickerCancel(event.data);
@@ -231,7 +255,8 @@ export function createSenlerBridgeHost(
     method:
       | typeof SENLER_BRIDGE_REQUEST.toolConfiguratorSubmit
       | typeof SENLER_BRIDGE_REQUEST.automationStepConfiguratorSubmit
-      | typeof SENLER_BRIDGE_REQUEST.funnelConfiguratorSubmit,
+      | typeof SENLER_BRIDGE_REQUEST.funnelConfiguratorSubmit
+      | typeof SENLER_BRIDGE_REQUEST.landingConfiguratorSubmit,
   ): Promise<SenlerBridgeSubmitResult> => {
     if (destroyed) {
       return Promise.reject(
@@ -280,7 +305,7 @@ export function createSenlerBridgeHost(
           'Senler Bridge context is invalid',
         );
       }
-      if (context.launch.type !== parsedContext.launch.type || context.launch.project_id !== parsedContext.launch.project_id ||
+      if (context.launch.type !== parsedContext.launch.type || ('project_id' in context.launch ? context.launch.project_id : context.launch.landing_public_id) !== ('project_id' in parsedContext.launch ? parsedContext.launch.project_id : parsedContext.launch.landing_public_id) ||
         (context.launch.type === 'automation_step_configurator' && parsedContext.launch.type === 'automation_step_configurator' &&
           (context.launch.node_id !== parsedContext.launch.node_id || context.launch.automation_id !== parsedContext.launch.automation_id)) ||
         parsedContext.variable_picker !== true) cancelPicker();
@@ -344,6 +369,13 @@ export function createSenlerBridgeHost(
       if (context.launch.type !== 'funnel_configurator') return Promise.reject(new SenlerBridgeHostError('invalid_launch', 'Funnel configurator is unavailable for this iframe'));
       return requestSubmit(SENLER_BRIDGE_REQUEST.funnelConfiguratorSubmit).then((result) => {
         if (!('kind' in result) || result.kind !== 'funnel_configurator') throw new SenlerBridgeHostError('remote_error', 'Embedded application returned a different configuration kind');
+        return result;
+      });
+    },
+    requestLandingConfiguratorSubmit() {
+      if (context.launch.type !== 'landing_configurator') return Promise.reject(new SenlerBridgeHostError('invalid_launch', 'Landing configurator is unavailable for this iframe'));
+      return requestSubmit(SENLER_BRIDGE_REQUEST.landingConfiguratorSubmit).then((result) => {
+        if (!('kind' in result) || result.kind !== 'landing_configurator') throw new SenlerBridgeHostError('remote_error', 'Embedded application returned a different configuration kind');
         return result;
       });
     },

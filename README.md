@@ -79,7 +79,7 @@ bridge.onToolConfiguratorSubmit(() => ({
 await bridge.connect();
 ```
 
-OAuth and signed launch sessions remain the authentication boundary. Do not
+OAuth and signed launch sessions remain the authentication boundary for management screens. Do not
 send Senler access tokens or application secrets through the bridge.
 
 ## Maximum iframe width
@@ -128,6 +128,56 @@ when display settings change; change it when the counter or account changes.
 The key accepts 1–256 ASCII letters, digits, or `._:/-`. The host uses a changed
 key to request confirmation before replacing the connection. Configuration
 contains settings, not access tokens or application secrets.
+
+## Public landing blocks
+
+Bridge 2.3.0 supports `launch.type === 'landing_block'`. Senler renders the app's
+public HTTPS page in a sandboxed cross-origin iframe. Register its page URL
+under the app's “Landing blocks” settings in the developer cabinet. Blocks do
+not register an action handler URL; their UI calls their own backend directly.
+The launch contains only `landing_public_id`, `binding_id`, and public
+`configuration`. It is display context, never proof of visitor or owner access.
+
+```ts
+const parentOrigin = new URLSearchParams(location.search).get('senler_parent_origin');
+if (!parentOrigin || new URL(parentOrigin).origin !== parentOrigin) {
+  throw new Error('Missing embedding origin');
+}
+const bridge = createSenlerBridgeClient({ parentOrigin });
+const { launch } = await bridge.connect();
+if (launch.type !== 'landing_block') throw new Error('Unexpected surface');
+// Render the UI using launch.configuration. Normal resize synchronization applies.
+const operationId = crypto.randomUUID(); // Persist for retries of this same operation.
+const { authorization } = await bridge.getLandingAuthorization();
+const response = await fetch('/api/poll/answer', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ authorization, operation_id: operationId, answer: 'yes' }),
+  credentials: 'omit',
+  signal: AbortSignal.timeout(15000),
+});
+if (!response.ok) throw new Error('Could not save the answer');
+```
+
+`senler_parent_origin` selects the transport peer, not an authenticated owner.
+`getLandingAuthorization()` requests a 60-second signed proof from Senler through
+the parent landing. Its `app_token` stays in the parent. Verify the proof's HMAC
+SHA-256 signature with the app client secret, `purpose: 'landing_block'`,
+`audience` (client ID), `method_name` (`landing__<registered key>`) and `expires_at`.
+The payload includes the project, installation, landing, publication, binding,
+visitor, verified messenger identity (or null), and published `configuration`.
+Use these signed settings on the backend; never authorize a write from launch
+configuration or parent URL. Require verified identity for personal operations.
+No management session, app secret, or Senler API token enters the iframe.
+One authorization request can be in flight per bridge. The app controls its own
+requests and responses. Reuse the same operation ID and input until its result
+is known, including after an iframe reload or refreshing an expired proof. The
+app backend must deduplicate writes within the signed visitor/binding scope.
+A timeout is not proof that the operation failed.
+
+Hosts provide `onLandingAuthorization()` and may observe `onReady()`. Only
+messages from the bound iframe window and exact origin are accepted. Public
+landing hosts do not offer management configurators or variable pickers.
 
 ## Development
 
