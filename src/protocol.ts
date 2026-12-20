@@ -296,6 +296,7 @@ interface SenlerBridgeErrorResponseMessage {
   request_id: string;
   ok: false;
   error: string;
+  error_code?: 'validation_error';
 }
 
 interface SenlerBridgeElementActionMessage {
@@ -953,6 +954,7 @@ export function parseSenlerBridgeResponseMessage(
       request_id: value.request_id,
       ok: false,
       error: value.error.trim(),
+      ...(value.error_code === 'validation_error' ? { error_code: value.error_code } : {}),
     };
   }
   if (value.ok !== true) return null;
@@ -1145,6 +1147,7 @@ export function createSuccessResponseMessage(
 export function createErrorResponseMessage(
   requestId: string,
   error: string,
+  errorCode?: SenlerBridgeErrorResponseMessage['error_code'],
 ): SenlerBridgeErrorResponseMessage {
   return {
     source: SENLER_BRIDGE_SOURCE,
@@ -1153,5 +1156,6 @@ export function createErrorResponseMessage(
     request_id: requestId,
     ok: false,
     error: error.slice(0, MAX_ERROR_MESSAGE_LENGTH),
+    ...(errorCode ? { error_code: errorCode } : {}),
   };
 }

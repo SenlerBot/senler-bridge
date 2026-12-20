@@ -220,6 +220,7 @@ interface SenlerBridgeErrorResponseMessage {
     request_id: string;
     ok: false;
     error: string;
+    error_code?: 'validation_error';
 }
 interface SenlerBridgeElementActionMessage {
     source: typeof SENLER_BRIDGE_SOURCE;
@@ -268,5 +269,5 @@ export declare function createElementActionMessage(requestId: string, request: S
 export declare function createElementActionResultMessage(requestId: string, result: SenlerBridgeElementActionResult): SenlerBridgeElementActionResultMessage;
 export declare function createClearElementHighlightMessage(): SenlerBridgeClearElementHighlightMessage;
 export declare function createSuccessResponseMessage(requestId: string, result: SenlerBridgeSubmitResult): SenlerBridgeSuccessResponseMessage;
-export declare function createErrorResponseMessage(requestId: string, error: string): SenlerBridgeErrorResponseMessage;
+export declare function createErrorResponseMessage(requestId: string, error: string, errorCode?: SenlerBridgeErrorResponseMessage['error_code']): SenlerBridgeErrorResponseMessage;
 export {};

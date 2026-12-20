@@ -3,11 +3,11 @@
 Framework-independent bridge between a Senler host and an embedded application.
 No React, CSS or other runtime dependencies.
 
-This source package implements Bridge 2.2.0. Install its tested package archive
+This source package implements Bridge 2.6.0. Install its tested package archive
 in the host and the embedded application:
 
 ```sh
-npm install ./senlerio-bridge-2.2.0.tgz
+npm install ./senlerio-bridge-2.6.0.tgz
 ```
 
 To produce the archive from this directory, run `npm ci`, `npm run build`, and
@@ -29,9 +29,9 @@ if (destination) configuration._senler_result_bindings.amount = {
 };
 ```
 
-`scopes` optionally limits `run`, `lead`, `dialog`, `project`. The host further
+`scopes` optionally limits `run`, `contact`, `dialog`, `project`. The host further
 limits this list using the current automation and project permissions. Read
-mode can include `lead_data`; write mode cannot. Only names, paths, types and
+mode can include `contact_data`; write mode cannot. Only names, paths, types and
 template tokens are returned, never variable values. Cancellation returns
 `null`; unsupported hosts and transport failures reject with
 `SenlerBridgeVariablePickerError`. Keep manual entry available on older hosts.
@@ -188,3 +188,5 @@ Canonical sources live in `senler-ui/packages/bridge`. The public GitHub reposit
 contains this package and its compiled `dist`. Run `npm ci` and `npm run build`
 to compile declarations and exercise host/client handshakes, context updates,
 configurators, frame sizing and disposal.
+
+Configurator submit handlers can throw `SenlerBridgeValidationError` with a localized hint. The host receives `SenlerBridgeHostError` with code `validation_error` and can show the hint next to the form. Older hosts still receive the error text.

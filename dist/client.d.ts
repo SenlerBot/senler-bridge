@@ -1,6 +1,9 @@
 import { type SenlerBridgeLandingAuthorization } from './landing-authorization.js';
 import { type SenlerBridgeVariablePickerRequest, type SenlerBridgeVariableSelection } from './variable-picker.js';
 import { SENLER_BRIDGE_BOOTSTRAP_CONTEXT_VERSION, type SenlerBridgeAutomationStepConfiguratorResult, type SenlerBridgeFunnelConfiguratorResult, type SenlerBridgeLandingConfiguratorResult, type SenlerBridgeBootstrapMode, type SenlerBridgeContext, type SenlerBridgeElementActionRequest, type SenlerBridgeElementActionResult, type SenlerBridgeLanguage, type SenlerBridgeToolConfiguratorResult, type SenlerBridgeUiContext } from './protocol.js';
+export declare class SenlerBridgeValidationError extends Error {
+    constructor(message: string);
+}
 export interface SenlerBridgeBootstrapContext {
     context_version: typeof SENLER_BRIDGE_BOOTSTRAP_CONTEXT_VERSION | null;
     mode: SenlerBridgeBootstrapMode | null;

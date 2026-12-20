@@ -1,5 +1,5 @@
 export declare const SENLER_BRIDGE_VARIABLE_PICKER_TIMEOUT_MS: number;
-export type SenlerBridgeVariableScope = 'run' | 'lead' | 'dialog' | 'project';
+export type SenlerBridgeVariableScope = 'run' | 'contact' | 'dialog' | 'project';
 export type SenlerBridgeVariableType = 'string' | 'number' | 'boolean' | 'json' | 'date' | 'array' | 'object' | 'reaction';
 export interface SenlerBridgeVariablePickerRequest {
     /** read inserts a template; write chooses a result destination. */
@@ -8,7 +8,7 @@ export interface SenlerBridgeVariablePickerRequest {
     types?: SenlerBridgeVariableType[];
 }
 export interface SenlerBridgeVariableSelection {
-    scope: SenlerBridgeVariableScope | 'lead_data';
+    scope: SenlerBridgeVariableScope | 'contact_data';
     /** Variable path, including bracket notation for names that require it. */
     name: string;
     type?: SenlerBridgeVariableType;

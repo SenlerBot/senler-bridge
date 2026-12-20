@@ -1,7 +1,7 @@
 import { SENLER_BRIDGE_PROTOCOL_VERSION, SENLER_BRIDGE_SOURCE } from './protocol.js';
 
 export const SENLER_BRIDGE_VARIABLE_PICKER_TIMEOUT_MS = 5 * 60_000;
-export type SenlerBridgeVariableScope = 'run' | 'lead' | 'dialog' | 'project';
+export type SenlerBridgeVariableScope = 'run' | 'contact' | 'dialog' | 'project';
 export type SenlerBridgeVariableType = 'string' | 'number' | 'boolean' | 'json' | 'date' | 'array' | 'object' | 'reaction';
 
 export interface SenlerBridgeVariablePickerRequest {
@@ -12,14 +12,14 @@ export interface SenlerBridgeVariablePickerRequest {
 }
 
 export interface SenlerBridgeVariableSelection {
-  scope: SenlerBridgeVariableScope | 'lead_data';
+  scope: SenlerBridgeVariableScope | 'contact_data';
   /** Variable path, including bracket notation for names that require it. */
   name: string;
   type?: SenlerBridgeVariableType;
   template: string;
 }
 
-const scopes = ['run', 'lead', 'dialog', 'project'];
+const scopes = ['run', 'contact', 'dialog', 'project'];
 const types = ['string', 'number', 'boolean', 'json', 'date', 'array', 'object', 'reaction'];
 const REQUEST = 'senler:bridge:variable-picker';
 const RESULT = 'senler:bridge:variable-picker-result';
@@ -46,20 +46,21 @@ export function parseVariablePickerRequest(value: unknown): SenlerBridgeVariable
 }
 
 export function parseVariableSelection(value: unknown): SenlerBridgeVariableSelection | null {
-  if (!record(value) || typeof value.scope !== 'string' || ![...scopes, 'lead_data'].includes(value.scope) ||
+  if (!record(value) || typeof value.scope !== 'string' || ![...scopes, 'contact_data'].includes(value.scope) ||
     typeof value.name !== 'string' || !value.name.trim() || value.name.length > 160 || /[\0\r\n]/u.test(value.name) ||
     typeof value.template !== 'string' || value.template.length > 1024 ||
     value.template !== `{{${value.scope}${value.name.startsWith('[') ? '' : '.'}${value.name}}}` ||
     (value.type !== undefined && (typeof value.type !== 'string' || !types.includes(value.type)))) return null;
   return {
-    scope: value.scope as SenlerBridgeVariableSelection['scope'], name: value.name, template: value.template,
+    scope: value.scope as SenlerBridgeVariableSelection['scope'], name: value.name,
+    template: `{{${value.scope}${value.name.startsWith('[') ? '' : '.'}${value.name}}}`,
     ...(value.type ? { type: value.type as SenlerBridgeVariableType } : {}),
   };
 }
 
 export function variableSelectionMatches(request: SenlerBridgeVariablePickerRequest, selection: SenlerBridgeVariableSelection): boolean {
-  return (selection.scope === 'lead_data'
-    ? request.mode === 'read' && (!request.scopes || request.scopes.includes('lead'))
+  return (selection.scope === 'contact_data'
+    ? request.mode === 'read' && (!request.scopes || request.scopes.includes('contact'))
     : !request.scopes || request.scopes.includes(selection.scope)) &&
     (!request.types || !selection.type || request.types.includes(selection.type));
 }

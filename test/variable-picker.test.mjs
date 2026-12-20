@@ -3,7 +3,14 @@ import test from 'node:test';
 import { createSenlerBridgeClient, createSenlerBridgeHost, createVariablePickerRequest,
   createVariablePickerResult, parseVariablePickerRequest, parseVariableSelection } from '../dist/index.js';
 
-const selection = { scope: 'lead', name: 'email', type: 'string', template: '{{lead.email}}' };
+const selection = { scope: 'contact', name: 'email', type: 'string', template: '{{contact.email}}' };
+
+test('accepts and returns only the current contact scope', () => {
+  const legacy = { ...selection, scope: 'lead', template: '{{lead.email}}' };
+  assert.equal(parseVariableSelection(legacy), null);
+  assert.deepEqual(parseVariableSelection(selection), selection);
+  assert.deepEqual(createVariablePickerResult('new', selection).selection, selection);
+});
 function fixture({ supported = true, pick = async () => selection, timeout = 1000 } = {}) {
   const parent = new EventTarget(), frame = new EventTarget(), requests = [];
   const dispatch = (target, data, origin, source) => {
@@ -54,7 +61,7 @@ test('ignores forged senders, origins and responses; permits only one picker', a
     f.dispatch(f.parent, request, 'https://evil.example', f.frame);
     f.dispatch(f.parent, request, 'https://plugin.example', new EventTarget());
     assert.equal(f.requests.length, 0);
-    const pending = f.client.pickVariable({ mode: 'write', scopes: ['lead'], types: ['string'] });
+    const pending = f.client.pickVariable({ mode: 'write', scopes: ['contact'], types: ['string'] });
     await Promise.resolve();
     await assert.rejects(f.client.pickVariable({ mode: 'read' }), { code: 'busy' });
     f.dispatch(f.frame, createVariablePickerResult('forged', selection), 'https://host.example', f.parent);
@@ -64,8 +71,8 @@ test('ignores forged senders, origins and responses; permits only one picker', a
   } finally { f.close(); }
 });
 
-test('checks selected scope/type and never allows lead data as a write target', async () => {
-  for (const result of [selection, { scope: 'run', name: 'price', type: 'number', template: '{{run.price}}' }, { scope: 'lead_data', name: 'name', template: '{{lead_data.name}}' }]) {
+test('checks selected scope/type and never allows contact data as a write target', async () => {
+  for (const result of [selection, { scope: 'run', name: 'price', type: 'number', template: '{{run.price}}' }, { scope: 'contact_data', name: 'name', template: '{{contact_data.name}}' }]) {
     const f = fixture({ pick: async () => result });
     try { await f.client.connect(); await assert.rejects(f.client.pickVariable({ mode: 'write', scopes: ['run'], types: ['string'] }), { code: 'remote_error' }); }
     finally { f.close(); }

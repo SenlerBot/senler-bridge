@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   createSenlerBridgeClient,
+  SenlerBridgeValidationError,
   createSenlerBridgeHost,
   createSenlerBridgeFrameSizeMessage,
   parseSenlerBridgeAutomationStepConfiguratorResult,
@@ -198,8 +199,10 @@ const funnelResult = {
 };
 client.onFunnelConfiguratorSubmit(() => funnelResult);
 assert.deepEqual(await host.requestFunnelConfiguratorSubmit(), funnelResult);
-client.onFunnelConfiguratorSubmit(() => { throw new Error('Choose a counter'); });
-await assert.rejects(host.requestFunnelConfiguratorSubmit(), /Choose a counter/);
+client.onFunnelConfiguratorSubmit(() => { throw new SenlerBridgeValidationError('Choose a counter'); });
+await assert.rejects(host.requestFunnelConfiguratorSubmit(), { code: 'validation_error', message: 'Choose a counter' });
+client.onFunnelConfiguratorSubmit(() => { throw new Error('Temporary service error'); });
+await assert.rejects(host.requestFunnelConfiguratorSubmit(), { code: 'remote_error', message: 'Temporary service error' });
 client.onFunnelConfiguratorSubmit(() => funnelResult);
 assert.deepEqual(await host.requestFunnelConfiguratorSubmit(), funnelResult);
 

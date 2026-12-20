@@ -2,6 +2,12 @@ import { landingAuthorizationRequest, parseLandingAuthorizationResult } from './
 import { createVariablePickerRequest, createVariablePickerCancel, parseVariablePickerRequest, parseVariablePickerResult, variableSelectionMatches, SenlerBridgeVariablePickerError, SENLER_BRIDGE_VARIABLE_PICKER_TIMEOUT_MS, } from './variable-picker.js';
 import { createFrameMaxWidthRequest, isSenlerBridgeFrameMaxWidth, parseFrameMaxWidthResult, SenlerBridgeFrameWidthError, } from './frame-width.js';
 import { createElementActionResultMessage, createErrorResponseMessage, createReadyMessage, createSenlerBridgeFrameSizeMessage, createSuccessResponseMessage, isSenlerBridgeClearElementHighlightMessage, parseSenlerBridgeElementActionMessage, parseSenlerBridgeElementActionResult, parseSenlerBridgeInitMessage, parseSenlerBridgeAutomationStepConfiguratorResult, parseSenlerBridgeFunnelConfiguratorResult, parseSenlerBridgeLandingConfiguratorResult, parseSenlerBridgeRequestMessage, parseSenlerBridgeToolConfiguratorResult, parseSenlerBridgeUiMessage, SENLER_BRIDGE_BOOTSTRAP_CONTEXT_VERSION, SENLER_BRIDGE_BOOTSTRAP_MODE, SENLER_BRIDGE_REQUEST, } from './protocol.js';
+export class SenlerBridgeValidationError extends Error {
+    constructor(message) {
+        super(message);
+        this.name = 'SenlerBridgeValidationError';
+    }
+}
 function normalizeOrigin(origin) {
     const normalized = new URL(origin).origin;
     if (normalized === 'null')
@@ -303,7 +309,7 @@ export function createSenlerBridgeClient(options) {
             postToParent(createSuccessResponseMessage(requestMessage.request_id, result));
         })
             .catch((error) => {
-            postToParent(createErrorResponseMessage(requestMessage.request_id, toErrorMessage(error)));
+            postToParent(createErrorResponseMessage(requestMessage.request_id, toErrorMessage(error), error instanceof SenlerBridgeValidationError ? 'validation_error' : undefined));
         });
     };
     clientWindow.addEventListener('message', handleMessage);

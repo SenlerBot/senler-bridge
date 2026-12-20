@@ -25,7 +25,7 @@ export interface SenlerBridgeHost {
     clearElementHighlight(): void;
     destroy(): void;
 }
-export type SenlerBridgeHostErrorCode = 'destroyed' | 'invalid_context' | 'invalid_launch' | 'frame_unavailable' | 'request_timeout' | 'remote_error';
+export type SenlerBridgeHostErrorCode = 'destroyed' | 'invalid_context' | 'invalid_launch' | 'frame_unavailable' | 'request_timeout' | 'validation_error' | 'remote_error';
 export declare class SenlerBridgeHostError extends Error {
     readonly code: SenlerBridgeHostErrorCode;
     constructor(code: SenlerBridgeHostErrorCode, message: string);

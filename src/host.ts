@@ -66,6 +66,7 @@ export type SenlerBridgeHostErrorCode =
   | 'invalid_launch'
   | 'frame_unavailable'
   | 'request_timeout'
+  | 'validation_error'
   | 'remote_error';
 
 export class SenlerBridgeHostError extends Error {
@@ -246,7 +247,7 @@ export function createSenlerBridgeHost(
     hostWindow.clearTimeout(pending.timeoutId);
     pendingRequests.delete(response.request_id);
     if (response.ok) pending.resolve(response.result);
-    else pending.reject(new SenlerBridgeHostError('remote_error', response.error));
+    else pending.reject(new SenlerBridgeHostError(response.error_code ?? 'remote_error', response.error));
   };
 
   hostWindow.addEventListener('message', handleMessage);

@@ -42,6 +42,13 @@ import {
   type SenlerBridgeUiContext,
 } from './protocol.js';
 
+export class SenlerBridgeValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'SenlerBridgeValidationError';
+  }
+}
+
 export interface SenlerBridgeBootstrapContext {
   context_version: typeof SENLER_BRIDGE_BOOTSTRAP_CONTEXT_VERSION | null;
   mode: SenlerBridgeBootstrapMode | null;
@@ -481,6 +488,7 @@ export function createSenlerBridgeClient(
           createErrorResponseMessage(
             requestMessage.request_id,
             toErrorMessage(error),
+            error instanceof SenlerBridgeValidationError ? 'validation_error' : undefined,
           ),
         );
       });

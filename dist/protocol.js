@@ -548,6 +548,7 @@ export function parseSenlerBridgeResponseMessage(value) {
             request_id: value.request_id,
             ok: false,
             error: value.error.trim(),
+            ...(value.error_code === 'validation_error' ? { error_code: value.error_code } : {}),
         };
     }
     if (value.ok !== true)
@@ -688,7 +689,7 @@ export function createSuccessResponseMessage(requestId, result) {
         result,
     };
 }
-export function createErrorResponseMessage(requestId, error) {
+export function createErrorResponseMessage(requestId, error, errorCode) {
     return {
         source: SENLER_BRIDGE_SOURCE,
         type: SENLER_BRIDGE_MESSAGE.response,
@@ -696,5 +697,6 @@ export function createErrorResponseMessage(requestId, error) {
         request_id: requestId,
         ok: false,
         error: error.slice(0, MAX_ERROR_MESSAGE_LENGTH),
+        ...(errorCode ? { error_code: errorCode } : {}),
     };
 }

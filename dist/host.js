@@ -163,7 +163,7 @@ export function createSenlerBridgeHost(options) {
         if (response.ok)
             pending.resolve(response.result);
         else
-            pending.reject(new SenlerBridgeHostError('remote_error', response.error));
+            pending.reject(new SenlerBridgeHostError(response.error_code ?? 'remote_error', response.error));
     };
     hostWindow.addEventListener('message', handleMessage);
     const requestSubmit = (method) => {
